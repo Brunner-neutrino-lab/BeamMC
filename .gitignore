@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Simulation output — regenerate with dynamic_mc.py / beamMC.py rather than
+# committing it. legacy/simulation_results.csv is deliberately tracked as a
+# record of the superseded runs; see legacy/README.md.
+dynamic_mc_results.json
+*.npy
+*.npz
+
+# OS
+.DS_Store
+Thumbs.db
