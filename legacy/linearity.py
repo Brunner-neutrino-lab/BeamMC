@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 def Nfired_func(n,reset=100E-9,pde=0.3):
     pde = 0.3
     a = (50E-6)**2*reset
-    s = 1E-3/4
+    s = (1E-3)/4
     A = (2*np.pi*s**2/a)
     return A*(np.euler_gamma+np.log(pde*n/A)-special.expi(-pde*n/A))
 
@@ -29,18 +29,18 @@ print(mc_ph,mc_eff)
 figure, axis = plt.subplots(2,1)
 #axis2 = axis.twiny()
 axis[0].plot(rate_ph,rate_eff,'o',ls='-',label='Model')
-axis[0].plot(rate_ph,rate_meas,'s',ls='-',label='Measurement')
+#axis[0].plot(rate_ph,rate_meas,'s',ls='-',label='Measurement')
 axis[0].plot(mc_ph,mc_eff,'s',ls='-',label='MC')
 #axis2.plot(rate_pwr,rate_eff,'o',ls='-',label='Power')
 #axis2.set_xlabel('Power [mW]')
 axis[0].set_ylabel('Rate of avalanches [cps]')
 
 axis[1].plot(rate_ph,rate_eff/rate_ph*100,'o',ls='-',label='Model')
-axis[1].plot(rate_ph,rate_meas/rate_ph*100,'s',ls='-',label='Measurement')
+#axis[1].plot(rate_ph,rate_meas/rate_ph*100,'s',ls='-',label='Measurement')
 axis[1].plot(mc_ph,mc_eff/mc_ph*100,'s',ls='-',label='MC')
 #axis2.plot(rate_pwr,rate_eff,'o',ls='-',label='Power')
 #axis2.set_xlabel('Power [mW]')
-axis[1].set_ylabel('PDE [%]')
+axis[1].set_ylabel(r'PDE$_{eff}$ [%]')
 
 for ax in axis:
     ax.set_xlabel('Rate of photons [cps]')

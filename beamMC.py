@@ -12,6 +12,8 @@ from matplotlib.ticker import MaxNLocator
 import time
 import os
 
+import devices
+
 # Create an array of photons with a gaussian beam profile
 def MCbeam(n):
     X=[];Y=[]
@@ -194,8 +196,9 @@ def plotflux(s,n):
         plots['ax_flux'].axis('square')
         plots['ax_flux'].axis('square')
         plt.tight_layout()
-        plots['fig_flux'].savefig('plots/%s/sim-flux_%i_Nph_%i.png'%(SIM,s,n))
-        plt.close(plots['fig_flux'])
+        plt.show()
+        #plots['fig_flux'].savefig('plots/%s/sim-flux_%i_Nph_%i.png'%(SIM,s,n))
+        #plt.close(plots['fig_flux'])
         # Plot the flux in 1D
         plots['fig_flux1d'],plots['ax_flux1d']=plt.subplots(2,1,dpi=100)
         plots['ax_flux1d'][0].hist(data['hitx'],bins=xi,range=[-dx/2,dx/2])
@@ -205,7 +208,8 @@ def plotflux(s,n):
         plots['ax_flux1d'][0].set_ylabel('SPAD hits')
         plots['ax_flux1d'][1].set_ylabel('SPAD hits')
         plt.tight_layout()
-        plots['fig_flux1d'].savefig('plots/%s/sim-flux1d_%i_Nph_%i.png'%(SIM,s,n))
+        plt.show()
+        #plots['fig_flux1d'].savefig('plots/%s/sim-flux1d_%i_Nph_%i.png'%(SIM,s,n))
         #plt.close(plots['fig_flux1d'])
 
 # SPAD-hit distribution    
@@ -219,8 +223,9 @@ def plothits(s,n):
         plots['ax_hits'].set_yscale('log')
         plots['ax_hits'].xaxis.set_major_locator(MaxNLocator(integer=True))
         plt.tight_layout()
-        plots['fig_hits'].savefig('plots/%s/sim-hit-density_%i_Nph_%i.png'%(SIM,s,n))
-        plt.close(plots['fig_hits'])
+        plt.show()
+        #plots['fig_hits'].savefig('plots/%s/sim-hit-density_%i_Nph_%i.png'%(SIM,s,n))
+        #plt.close(plots['fig_hits'])
 
 # SPAD-avalanche distribution    
 def plotava(s,n):
@@ -233,8 +238,9 @@ def plotava(s,n):
         plots['ax_ava'].set_yscale('log')
         plots['ax_ava'].xaxis.set_major_locator(MaxNLocator(integer=True))
         plt.tight_layout()
-        plots['fig_ava'].savefig('plots/%s/sim-avalanche-density_%i_Nph_%i.png'%(SIM,s,n))
-        plt.close(plots['fig_ava'])
+        plt.show()
+        #plots['fig_ava'].savefig('plots/%s/sim-avalanche-density_%i_Nph_%i.png'%(SIM,s,n))
+        #plt.close(plots['fig_ava'])
     
 # Measured and missing avalanches
 def plotresults(pde,n):
@@ -251,14 +257,15 @@ def plotresults(pde,n):
     ax[0].legend()
     ax[1].legend()
     plt.tight_layout()
-    fig.savefig('plots/%s/results_PDE_%i_Nph_%i_Ncells_%i.png'%(SIM,100*pde,n,Ncells))
-    plt.close(fig)
+    plt.show()
+    #fig.savefig('plots/%s/results_PDE_%i_Nph_%i_Ncells_%i.png'%(SIM,100*pde,n,Ncells))
+    #plt.close(fig)
    
 def main(pde,p,n):   
     # Main function
     # Repeat measurement
     data['mc'],data['xc']=[],[]
-    sims=100;t0=time.time()
+    sims=1;t0=time.time()
     for s in range(sims):
         updatesim(s,t0,pde,sims,p)
         # MC beam
@@ -301,19 +308,24 @@ if __name__ == "__main__":
     Nmin = 0;Nmax = 4
     num = Nmax-Nmin+1 
     N = np.logspace(Nmin,Nmax,num)
-    N = [1,2,4,8,10,20,40,80,100,200,400,800,1000,2000,4000,8000,10000,20000,40000,80000,100000]
+    N = [10000]
     # What is the beam radius (Gaussian beam), (x,y)
-    w1=1;w2=w1/2 #mm
+    w1=0.5;w2=w1 #mm
     # SiPM/SPAD parameters
-    PDE = [0.25]
+    PDE = [0.45]
     PDEs = len(PDE)
-    pitch = 50E-3#mm
+    # Geometry comes from devices.py so the static MC, the dynamic MC and the
+    # analysis all use the same numbers.  pitch is the microcell TILING PERIOD
+    # (the repeating unit cell), not the datasheet "microcell size" -- the fill
+    # factor belongs in the PDE, not the geometry.  See devices.py.
+    _dev  = devices.MICROFJ_60035
+    pitch = _dev['pitch'] * 1e3   # m -> mm
     # SiPM width/height
-    dx = 5.95
-    dy = 5.85
+    dx = _dev['xlim'] * 1e3       # mm
+    dy = _dev['ylim'] * 1e3       # mm
     # What simulation is running?
-    #SIM = 'gauss'
-    SIM = 'ellipse'
+    SIM = 'gauss'
+    #SIM = 'ellipse'
     #SIM = 'slit'
     #SIM = 'uni'
     #SIM = 'linear'

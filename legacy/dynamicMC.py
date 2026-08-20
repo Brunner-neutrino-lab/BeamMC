@@ -266,9 +266,9 @@ if __name__ == "__main__":
         duration = n_photons/lambda_rate  # s; Duration of the simulation
         while duration < 10*t_reset:
             n_photons = n_photons * 5
-            duration = n_photons/lambda_rate
             print(f"Duration ({duration:.2e} s) too short for pileup. Increasing the number of photons to {n_photons}")
-        
+            duration = n_photons/lambda_rate
+
         print(f"Exposure duration: {duration:.2e} s")
         print(f"Photon rate: {lambda_rate:.2e} cps")
 
@@ -293,8 +293,6 @@ if __name__ == "__main__":
     axis.set_ylabel('Measured Rate (cps)')
     plt.show()
 
-    print(incident)
-    print(measured)
 
 
 
