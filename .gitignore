@@ -15,3 +15,10 @@ dynamic_mc_results.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated figures. These were tracked historically (694 files); they are
+# regenerable output and bloat a repo meant to be cloned. Curated figures used
+# by the README live in assets/ and ARE tracked.
+plots/
+old/
+assets/validation_data.json
