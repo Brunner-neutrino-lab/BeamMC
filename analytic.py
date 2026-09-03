@@ -87,3 +87,54 @@ def tail_law_exponent(p):
     if p <= 2:
         raise ValueError("tail must fall faster than r^-2 for the integral to converge")
     return 2.0 / p, float(_gamma(1.0 - 2.0 / p))
+
+
+# --------------------------------------------------------------------------
+# General case: numerical integration of the continuum model
+# --------------------------------------------------------------------------
+
+def continuum_rate(rate_gamma, tau, pde, pitch, flux, dA):
+    """
+    Avalanche rate for an ARBITRARY illumination profile, by direct numerical
+    integration of the continuum model:
+
+        <R> = SUM_pixels  dA / (pitch^2 tau) * [1 - exp(-PDE R_gamma phi pitch^2 tau)]
+
+    Parameters
+    ----------
+    rate_gamma : incident photon rate (1/s), scalar or array
+    flux       : normalised flux density on a grid (integral over the plane = 1),
+                 any shape; only pixels ON the device should be included
+    dA         : area of one grid pixel (m^2); must be <= pitch^2 to resolve
+                 the cell scale, and fine enough to resolve the beam
+
+    This is the paper's central claim in code: no closed form is needed. Feed
+    it a measured beam image and it returns the saturation curve.
+    """
+    phi = np.asarray(flux, dtype=float).ravel()
+    rg = np.atleast_1d(np.asarray(rate_gamma, dtype=float))
+    out = np.empty_like(rg)
+    k = pde * pitch ** 2 * tau
+    for i, R in enumerate(rg):
+        out[i] = np.sum(-np.expm1(-k * R * phi)) * dA / (pitch ** 2 * tau)
+    return out if np.ndim(rate_gamma) else float(out[0])
+
+
+def device_grid(dev, oversample=4):
+    """
+    Grid of pixel centres covering the device, `oversample` pixels per cell
+    pitch along each axis. Returns (X, Y, dA).
+    """
+    d = dev['pitch'] / oversample
+    nx = int(round(dev['xlim'] / d))
+    ny = int(round(dev['ylim'] / d))
+    x = (np.arange(nx) + 0.5) * d - 0.5 * dev['xlim']
+    y = (np.arange(ny) + 0.5) * d - 0.5 * dev['ylim']
+    X, Y = np.meshgrid(x, y, indexing='ij')
+    return X, Y, d * d
+
+
+def profile_rate(rate_gamma, tau, pde, dev, beam, oversample=4):
+    """Convenience: continuum_rate for a `profiles` beam on a device grid."""
+    X, Y, dA = device_grid(dev, oversample)
+    return continuum_rate(rate_gamma, tau, pde, dev['pitch'], beam.flux(X, Y), dA)
