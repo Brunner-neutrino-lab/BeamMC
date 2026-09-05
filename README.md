@@ -56,6 +56,7 @@ pip install numpy scipy matplotlib   # numba optional, ~30x on the dead-time sca
 ```bash
 python examples/validate.py       # reproduce the figure above
 python dynamic_mc.py --lo 6 --hi 13   # time-resolved rate sweep -> JSON
+python pulse_mc.py --profile airy --durations 0 1 10 100   # single pulses -> JSON
 python beamMC.py                  # static single-shot MC, fired-cell maps
 python test_deadtime.py           # correctness tests and benchmark
 python devices.py                 # device presets and geometry cross-check
@@ -84,6 +85,7 @@ print(n / 1e-6, "avalanches/s")
 |---|---|
 | `deadtime.py` | Per-cell non-paralyzable dead-time filter, plus temporal samplers. The numerical core. |
 | `dynamic_mc.py` | Time-resolved driver: rate sweeps with converged exposures. |
+| `pulse_mc.py` | Single-pulse driver: one rectangular pulse of any duration, from the delta-pulse limit to continuous illumination. |
 | `beamMC.py` | Static single-shot MC over five spatial profiles (Gaussian, ellipse, slit, uniform, linear). |
 | `analytic.py` | Closed-form reference to validate against. Self-contained. |
 | `devices.py` | Device geometry presets. Single source of truth. |
@@ -125,11 +127,52 @@ avalanches than steady state. Measured at 10¹² photons/s:
 `dynamic_mc.py` runs exposures of at least 25 recovery times and discards the
 first 5 as burn-in. Short exposures bias the saturated regime high by ~10%.
 
+## Single pulses
+
+`pulse_mc.py` simulates one rectangular pulse of duration *T* carrying
+`n_gamma` incident photons: Poisson(PDE × n_gamma) of them are detected, they
+arrive uniformly on [0, *T*] (*T* = 0 is a delta pulse) and land where the
+beam sampler puts them. Two limits bracket the answer, both in `analytic.py`:
+
+| regime | expected avalanches | functions |
+|---|---|---|
+| *T* ≤ τ | Σ_cells [1 − exp(−PDE · n_γ · f_cell)] | `pulse_short`, `pulse_short_lattice` |
+| *T* ≫ τ | *T* · R(n_γ / *T*) | `pulse_continuous`, `pulse_continuous_lattice` |
+
+where f_cell is the fraction of the beam on each cell (`lattice_fractions`)
+and R the steady-state rate of the continuum model. The first is exact, not
+approximate: no cell can recover before the pulse ends, so every struck cell
+fires exactly once whatever the arrival times, and the Monte Carlo reproduces
+it to within statistics. The second is the synchronised-reset model of the
+steady-state case, which the Monte Carlo approaches from below as *T* grows —
+the deficit of the validation figure, now as a function of pulse length. The
+two limits cross at exactly *T* = τ.
+
+Pulses are batched end to end with 2τ gaps between them, so one kernel call
+handles thousands of faint pulses; `simulate_pulse` adds pulses until the
+standard error of the mean is below a target (0.5% by default).
+
+```python
+import numpy as np, analytic, devices, profiles, pulse_mc
+
+dev, beam = devices.MICROFJ_60035, profiles.airy(150e-6)
+mean, err, n = pulse_mc.simulate_pulse(
+    2e4, 10 * dev['tau'], 0.36, dev['tau'], dev['pitch'], dev['xlim'],
+    dev['ylim'], beam, np.random.default_rng(0))
+
+f = analytic.lattice_fractions(beam.flux, dev['pitch'], dev['xlim'], dev['ylim'])
+print(mean, analytic.pulse_short_lattice(2e4, 0.36, f),
+      analytic.pulse_continuous_lattice(2e4, 10 * dev['tau'], dev['tau'], 0.36, f))
+```
+
 ## Performance
 
 The dead-time filter sorts photons once by `(cell, time)` and makes a single
 linear pass carrying the last avalanche time within the current cell, replacing
-an O(N²) scan.
+an O(N²) scan. The sort uses a single integer key, `cell * N + rank` with
+`rank` the photon's position in time order, which gives exactly the order of a
+two-key `lexsort` at a fraction of its cost (1.0 s against 3.3 s at 5 million
+photons; the gap widens with N).
 
 | photons | this implementation | O(N²) reference | speed-up |
 |---|---|---|---|

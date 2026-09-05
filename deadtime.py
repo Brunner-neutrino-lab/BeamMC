@@ -159,8 +159,21 @@ def count_avalanches(x, y, t, t_reset, pitch, xlim, ylim, return_mask=False):
 
     cell_in, t_in = cell[idx], t[idx]
 
-    # sort by cell first, then by time within the cell
-    order = np.lexsort((t_in, cell_in))
+    # Sort by cell first, then by time within the cell. np.lexsort((t, cell))
+    # gives exactly this order but is slow beyond ~10^6 photons (its second
+    # pass walks the first key indirectly). The same order follows exactly
+    # from ONE integer key, cell * N + rank, where rank is the photon's
+    # position in time order; two quicksorts, no indirection. Photons with
+    # identical times in one cell get an arbitrary relative order, which
+    # cannot change the count (they are interchangeable).
+    n_in = idx.size
+    if int(cell_in.max()) * n_in + n_in < np.iinfo(np.int64).max:
+        rank = np.empty(n_in, dtype=np.int64)
+        rank[np.argsort(t_in, kind='quicksort')] = np.arange(n_in, dtype=np.int64)
+        order = np.argsort(cell_in * n_in + rank, kind='quicksort')
+        del rank
+    else:                                         # pragma: no cover
+        order = np.lexsort((t_in, cell_in))
     fires_sorted = np.zeros(order.size, dtype=bool)
     _deadtime_scan(np.ascontiguousarray(cell_in[order]),
                    np.ascontiguousarray(t_in[order]),
