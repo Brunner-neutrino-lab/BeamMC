@@ -86,6 +86,7 @@ print(n / 1e-6, "avalanches/s")
 | `deadtime.py` | Per-cell non-paralyzable dead-time filter, plus temporal samplers. The numerical core. |
 | `dynamic_mc.py` | Time-resolved driver: rate sweeps with converged exposures. |
 | `pulse_mc.py` | Single-pulse driver: one rectangular pulse of any duration, from the delta-pulse limit to continuous illumination. |
+| `flash_pileup.py` | Pile-up loss of a light pulse given as a table, solved for an observed avalanche count. |
 | `beamMC.py` | Static single-shot MC over five spatial profiles (Gaussian, ellipse, slit, uniform, linear). |
 | `analytic.py` | Closed-form reference to validate against. Self-contained. |
 | `devices.py` | Device geometry presets. Single source of truth. |
@@ -163,6 +164,14 @@ mean, err, n = pulse_mc.simulate_pulse(
 f = analytic.lattice_fractions(beam.flux, dev['pitch'], dev['xlim'], dev['ylim'])
 print(mean, analytic.pulse_short_lattice(2e4, 0.36, f),
       analytic.pulse_continuous_lattice(2e4, 10 * dev['tau'], dev['tau'], 0.36, f))
+```
+
+## Pile-up of a short flash
+
+`flash_pileup.py` computes the fraction of detected photons of a short flash that produce no avalanche because their SPAD is still recovering. Each SPAD keeps its own clock (`deadtime.count_avalanches`). Photons are drawn from a Gaussian beam and from a pulse given as a table; the number of detected photons is solved so that the simulated avalanches match the measured number. No measurement is included: the pulse, beam, device, recovery time and avalanche count are inputs.
+
+```bash
+python flash_pileup.py --pulse pulse.csv --n-av 500 --waist 1.0 1.0 --device 6.0 6.0 --pitch 50 --tau 35
 ```
 
 ## Performance
