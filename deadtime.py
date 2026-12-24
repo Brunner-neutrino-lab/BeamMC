@@ -11,9 +11,8 @@ that window are lost and, in a non-paralyzable model, do NOT extend the dead
 time. The cell becomes live again exactly `t_reset` after the avalanche that
 started the dead period.
 
-Crucially, each cell keeps its own clock. That is what makes this simulation a
-genuine test of the analytic model, which assumes all cells reset on a common
-clock (see the synchronised-reset assumption in the manuscript).
+Each cell keeps its own clock. In steady light with a rate r of detected
+photons a cell then fires at r / (1 + r t_reset).
 
 Algorithm
 ---------
@@ -243,8 +242,8 @@ def arrival_times_decay(n, tau_s, rng=None):
     Sampling arrival times DIRECTLY from Exp(tau_s), rather than accumulating
     inter-arrival times, gives an inhomogeneous Poisson process whose rate
     falls as exp(-t/tau_s).  That is the distinction between this and
-    `arrival_times_steady`, and it is the run that probes the analytic model's
-    synchronised-reset assumption as tau_s approaches t_reset.
+    `arrival_times_steady`. The short-pulse formula, 1 - exp(-mean photons)
+    per cell, holds for it only while tau_s is much shorter than t_reset.
     """
     rng = np.random.default_rng() if rng is None else rng
     return rng.exponential(tau_s, size=n)

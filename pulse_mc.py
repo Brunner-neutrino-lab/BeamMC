@@ -13,18 +13,16 @@ sampler. T = 0 is a delta pulse: every photon arrives at the same instant, and
 photons at the same time in the same cell are one avalanche; see its note on
 simultaneous photons).
 
-Two analytic limits bracket the result (`analytic.pulse_short`,
-`analytic.pulse_continuous`):
+The expected count is known (`analytic.pulse_exact_lattice` for any T, and
+`analytic.pulse_short_lattice` for T <= tau):
 
-    T <= tau :  N = SUM_cells [1 - exp(-PDE n_gamma f_cell)]    one reset window
-    T >> tau :  N = T * R(n_gamma / T)                          synchronised reset
+    T <= tau :  N = SUM_cells [1 - exp(-mu)]                    each struck cell fires once
+    T >> tau :  N = (T/tau) SUM_cells u / (1 + u), u = mu tau/T     steady light
 
-with f_cell the fraction of the beam falling on each cell and R the
-steady-state avalanche rate of the continuum model. The first is EXACT for
-T <= tau: no cell can recover before the pulse ends, so the count is the number
-of struck cells whatever the arrival times. The second assumes every cell
-resets on a common clock, which the simulation does not; the gap between the
-Monte Carlo and that limit at T >> tau is the synchronised-reset error.
+with mu = PDE n_gamma f_cell the mean number of detected photons in a cell and
+f_cell the fraction of the beam falling on it. The first is EXACT for T <= tau:
+no cell can recover before the pulse ends, so the count is the number of struck
+cells whatever the arrival times.
 
 Batching
 --------
@@ -193,12 +191,14 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--device', choices=sorted(devices.DEVICES), default='microfj')
     p.add_argument('--pde', type=float, default=0.36)
-    p.add_argument('--profile', choices=('uniform', 'gaussian', 'airy'),
+    p.add_argument('--profile', choices=('uniform', 'gaussian', 'airy', 'point'),
                    default='uniform')
     p.add_argument('--sigma', type=float, default=0.575e-3,
                    help='Gaussian beam sigma (m)')
     p.add_argument('--airy-scale', type=float, default=0.15e-3,
                    help='Airy scale a (m); first zero at 3.83 a')
+    p.add_argument('--height', type=float, default=1e-3,
+                   help='height of a point source above the device (m)')
     p.add_argument('--durations', type=float, nargs='+',
                    default=[0.0, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0],
                    help='pulse durations in units of tau (0 = delta pulse)')
@@ -216,6 +216,8 @@ def main():
         beam = profiles.gaussian(a.sigma)
     elif a.profile == 'airy':
         beam = profiles.airy(a.airy_scale)
+    elif a.profile == 'point':
+        beam = profiles.point_source(a.height)
     else:
         beam = profiles.uniform(device['xlim'], device['ylim'])
 

@@ -48,7 +48,7 @@ DEVICE_VUV4 = devices.VUV4_S13370
 
 def measure_rate(rate_gamma, pde, tau, pitch, xlim, ylim, beam, rng,
                  n_target=2_000_000, min_windows=25, burn_windows=5,
-                 max_photons=60_000_000):
+                 max_photons=60_000_000, stagger=False):
     """
     Steady-state avalanche rate for a beam of incident photon rate `rate_gamma`.
 
@@ -57,6 +57,14 @@ def measure_rate(rate_gamma, pde, tau, pitch, xlim, ylim, beam, rng,
     The exposure is made long enough both for statistics (`n_target` detected
     photons) and to outrun the fresh-start transient (`min_windows` recovery
     times), and the first `burn_windows` recovery times are discarded.
+
+    `stagger` lets every cell see the light from its own random moment, the sum
+    of three uniform random times of up to tau each. Without it all cells start
+    ready at t = 0, and at high occupancy they keep firing nearly in step for
+    many recovery times (the spread per cycle is only tau/u), which a burn-in
+    does not remove. The sum of three spreads the cells smoothly over the cycle
+    tau (1 + 1/u) without using its length; one uniform time leaves a bias of
+    order 1e-3 at high occupancy. Use burn_windows >= 6 with it.
 
     Returns (rate, n_detected, duration, n_avalanches).
     """
@@ -76,6 +84,14 @@ def measure_rate(rate_gamma, pde, tau, pitch, xlim, ylim, beam, rng,
 
     t = np.sort(rng.random(n_det) * duration)      # homogeneous Poisson on [0,T]
     x, y = beam(n_det, rng)
+
+    if stagger:
+        cell, inside = dt.assign_cells(x, y, pitch, xlim, ylim)
+        n_cells = int(round(xlim / pitch)) * int(round(ylim / pitch))
+        start = rng.random((3, n_cells)).sum(axis=0) * tau
+        keep = inside.copy()
+        keep[inside] = t[inside] >= start[cell[inside]]
+        x, y, t = x[keep], y[keep], t[keep]
 
     _, mask = dt.count_avalanches(x, y, t, tau, pitch, xlim, ylim,
                                   return_mask=True)
@@ -116,12 +132,14 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--device', choices=('microfj', 'vuv4'), default='microfj')
     p.add_argument('--pde', type=float, default=0.30)
-    p.add_argument('--profile', choices=('gaussian', 'uniform', 'airy'),
+    p.add_argument('--profile', choices=('gaussian', 'uniform', 'airy', 'point'),
                    default='gaussian')
     p.add_argument('--sigma', type=float, default=0.25e-3,
                    help='Gaussian beam sigma (m)')
     p.add_argument('--airy-scale', type=float, default=0.15e-3,
                    help='Airy scale a (m); first zero at 3.83 a')
+    p.add_argument('--height', type=float, default=1e-3,
+                   help='height of a point source above the device (m)')
     p.add_argument('--lo', type=float, default=6, help='log10 lowest photon rate')
     p.add_argument('--hi', type=float, default=13, help='log10 highest photon rate')
     p.add_argument('--points', type=int, default=None,
@@ -138,6 +156,8 @@ def main():
         beam = profiles.gaussian(a.sigma)
     elif a.profile == 'uniform':
         beam = profiles.uniform(device['xlim'], device['ylim'])
+    elif a.profile == 'point':
+        beam = profiles.point_source(a.height)
     else:
         beam = profiles.airy(a.airy_scale)
 
@@ -146,7 +166,8 @@ def main():
     print("numba  : %s\n" % dt.HAVE_NUMBA)
 
     t0 = time.perf_counter()
-    rows = sweep(rates, pde=a.pde, beam=beam, device=device, n_target=a.n_target)
+    rows = sweep(rates, pde=a.pde, beam=beam, device=device, n_target=a.n_target,
+                 stagger=True, burn_windows=6)
     print("\nsweep complete in %.1f s" % (time.perf_counter() - t0))
 
     with open(a.out, 'w') as fh:

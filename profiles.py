@@ -18,7 +18,7 @@ simulation and the closed-form / numerical model.
 import numpy as np
 from scipy.special import j0, j1
 
-__all__ = ["gaussian", "uniform", "airy"]
+__all__ = ["gaussian", "uniform", "airy", "point_source"]
 
 
 class _Beam:
@@ -97,3 +97,29 @@ def airy(a, u_max=4000.0, n_grid=200000):
         return out / (4.0 * np.pi * a ** 2)
 
     return _Beam(sample, flux, "Airy a=%.0f um" % (a * 1e6))
+
+
+def point_source(h):
+    """
+    Light emitted in all directions from a point at height h above the centre
+    of the device, e.g. scintillation light from a localised energy deposit.
+    Only direct light: no reflections, no refraction at the interface.
+
+        I(r) = 1 / (2 pi h^2) (1 + r^2/h^2)^(-3/2)
+
+    normalised to the half of the light that is emitted toward the device
+    plane: n_gamma is half of the photons the source emits. The fraction of it inside a radius r is 1 - (1 + r^2/h^2)^(-1/2),
+    which is inverted exactly (cos(theta) uniform on [0, 1]).
+
+    The r^-3 tail gives the same 2/3 power-law saturation as the Airy pattern.
+    """
+    def sample(n, rng):
+        c = 1.0 - rng.random(n)                   # cos(theta), on (0, 1]
+        r = h * np.sqrt(1.0 / c ** 2 - 1.0)
+        th = rng.uniform(0.0, 2.0 * np.pi, n)
+        return r * np.cos(th), r * np.sin(th)
+
+    def flux(x, y):
+        return (1.0 + (np.asarray(x) ** 2 + np.asarray(y) ** 2) / h ** 2) ** -1.5 / (2.0 * np.pi * h ** 2)
+
+    return _Beam(sample, flux, "point source h=%.0f um" % (h * 1e6))
